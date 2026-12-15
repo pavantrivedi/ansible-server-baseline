@@ -1,0 +1,19 @@
+---
+# Shared between roles, so it is set once here.
+ssh_port: 22
+
+# Allow the Prometheus server to scrape node_exporter.
+node_exporter_listen_address: "0.0.0.0:9100"
+ufw_extra_rules:
+  - port: "9100"
+    proto: tcp
+    src: 10.0.0.5
+    comment: Prometheus scrape
+
+# Never lock yourself out: keep your own address in the fail2ban allow-list.
+fail2ban_ignore_ips:
+  - 127.0.0.1/8
+  - ::1
+  - 10.0.0.0/24
+
+common_timezone: Etc/UTC

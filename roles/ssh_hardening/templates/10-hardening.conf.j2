@@ -1,0 +1,19 @@
+# {{ ansible_managed }}
+# Cipher and key-exchange choices are left to the OpenSSH defaults, which are
+# already strong on supported releases. Only behaviour worth pinning is set here.
+Port {{ ssh_hardening_port }}
+PermitRootLogin {{ ssh_hardening_permit_root_login }}
+PubkeyAuthentication yes
+PasswordAuthentication {{ 'yes' if ssh_hardening_password_authentication else 'no' }}
+KbdInteractiveAuthentication no
+PermitEmptyPasswords no
+MaxAuthTries {{ ssh_hardening_max_auth_tries }}
+LoginGraceTime {{ ssh_hardening_login_grace_time }}
+ClientAliveInterval {{ ssh_hardening_client_alive_interval }}
+ClientAliveCountMax {{ ssh_hardening_client_alive_count_max }}
+AllowAgentForwarding {{ 'yes' if ssh_hardening_allow_agent_forwarding else 'no' }}
+AllowTcpForwarding {{ 'yes' if ssh_hardening_allow_tcp_forwarding else 'no' }}
+X11Forwarding {{ 'yes' if ssh_hardening_x11_forwarding else 'no' }}
+{% if ssh_hardening_allow_users | length > 0 %}
+AllowUsers {{ ssh_hardening_allow_users | join(' ') }}
+{% endif %}

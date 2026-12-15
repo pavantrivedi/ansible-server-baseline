@@ -1,0 +1,15 @@
+---
+node_exporter_version: "1.13.1"
+
+# Verified before the archive is unpacked. Take these from the release's
+# sha256sums.txt when you change the version.
+node_exporter_checksums:
+  amd64: "sha256:5c00c5234f1ee45900b25539a5a0ab82146a098c15c16a4ec3bc855b597a6477"
+  arm64: "sha256:96d82b3b261803f89815b325601cbbc58f49cd8265617bfde1527211934bdd48"
+
+# Loopback by default. Set to "0.0.0.0:9100" and add a firewall rule for your
+# Prometheus server to scrape it remotely.
+node_exporter_listen_address: "127.0.0.1:9100"
+
+node_exporter_user: node_exporter
+node_exporter_install_dir: /opt/node_exporter

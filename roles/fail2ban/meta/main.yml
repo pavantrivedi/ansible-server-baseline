@@ -1,0 +1,13 @@
+---
+galaxy_info:
+  author: Pavan Trivedi
+  description: fail2ban with a systemd-backed sshd jail and an allow-list
+  license: MIT
+  min_ansible_version: "2.16"
+  platforms:
+    - name: Ubuntu
+      versions: [jammy, noble]
+    - name: Debian
+      versions: [bookworm]
+  galaxy_tags: [security, fail2ban]
+dependencies: []

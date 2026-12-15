@@ -1,0 +1,10 @@
+---
+fail2ban_max_retry: 5
+fail2ban_find_time: 10m
+fail2ban_ban_time: 1h
+fail2ban_ssh_port: "{{ ssh_port | default(22) }}"
+
+# Addresses that are never banned. Put your own egress IP here.
+fail2ban_ignore_ips:
+  - 127.0.0.1/8
+  - ::1

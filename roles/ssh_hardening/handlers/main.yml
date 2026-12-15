@@ -1,0 +1,6 @@
+---
+# Open sessions are not affected by a restart, only new connections use the new settings.
+- name: Restart sshd
+  ansible.builtin.service:
+    name: ssh
+    state: restarted

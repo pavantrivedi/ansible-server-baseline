@@ -1,0 +1,75 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Lint and syntax-check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install tooling
+        run: pip install ansible-core ansible-lint yamllint
+
+      - name: Install collections
+        run: ansible-galaxy collection install -r requirements.yml -p .collections
+
+      - name: yamllint
+        run: yamllint -c .yamllint.yml .
+
+      - name: ansible-lint (production profile)
+        run: ansible-lint
+
+      - name: Syntax check
+        run: ansible-playbook -i inventories/example/hosts.yml site.yml --syntax-check
+
+  converge:
+    name: Converge on a real Ubuntu machine, then prove idempotence
+    needs: lint
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Ansible and collections
+        run: |
+          pip install ansible-core
+          ansible-galaxy collection install -r requirements.yml -p .collections
+
+      - name: First run (converge)
+        run: ansible-playbook -i inventories/ci/hosts.yml site.yml
+
+      - name: Second run (must change nothing)
+        run: |
+          ansible-playbook -i inventories/ci/hosts.yml site.yml | tee second-run.log
+          grep -E 'ok=[0-9]+ +changed=0 ' second-run.log
+
+      - name: Verify the machine is actually configured
+        run: |
+          sudo sshd -T | grep -E '^(passwordauthentication no|permitrootlogin no|maxauthtries 3)$'
+          sudo ufw status verbose | grep -E 'Status: active|deny \(incoming\)'
+          sudo fail2ban-client status sshd
+          for _ in $(seq 1 10); do
+            curl -fsS http://127.0.0.1:9100/metrics | grep -q '^node_exporter_build_info' && exit 0
+            sleep 2
+          done
+          echo "node_exporter did not answer" >&2
+          exit 1

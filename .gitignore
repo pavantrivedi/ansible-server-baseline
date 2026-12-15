@@ -1,0 +1,8 @@
+.collections/
+*.retry
+.vault_pass
+.DS_Store
+# Real inventories and secrets stay out of git; only the example is committed.
+inventories/*
+!inventories/example/
+!inventories/ci/

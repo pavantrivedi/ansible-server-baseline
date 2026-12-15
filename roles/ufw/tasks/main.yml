@@ -1,0 +1,45 @@
+---
+- name: Install ufw
+  ansible.builtin.apt:
+    name: ufw
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+# SSH first, and rate-limited: six connection attempts in 30 seconds are refused.
+- name: Allow SSH with rate limiting
+  community.general.ufw:
+    rule: limit
+    port: "{{ ufw_ssh_port }}"
+    proto: tcp
+    comment: SSH (rate limited)
+
+- name: Allow the extra rules
+  community.general.ufw:
+    rule: allow
+    port: "{{ item.port }}"
+    proto: "{{ item.proto | default('tcp') }}"
+    from_ip: "{{ item.src | default('any') }}"
+    comment: "{{ item.comment | default(omit) }}"
+  loop: "{{ ufw_extra_rules }}"
+  loop_control:
+    label: "{{ item.port }}/{{ item.proto | default('tcp') }}"
+
+- name: Deny incoming traffic by default
+  community.general.ufw:
+    default: deny
+    direction: incoming
+
+- name: Allow outgoing traffic by default
+  community.general.ufw:
+    default: allow
+    direction: outgoing
+
+- name: Log blocked traffic at a low level
+  community.general.ufw:
+    logging: "low"
+
+- name: Enable the firewall
+  community.general.ufw:
+    state: enabled
+  when: ufw_enabled

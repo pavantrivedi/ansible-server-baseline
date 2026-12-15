@@ -1,0 +1,16 @@
+---
+ufw_ssh_port: "{{ ssh_port | default(22) }}"
+
+# Whether to switch the firewall on. Rules are always installed first, SSH included,
+# so enabling it cannot cut off the session that is running this play.
+ufw_enabled: true
+
+# Additional rules, for example:
+#   - port: "443"
+#     proto: tcp
+#     comment: HTTPS
+#   - port: "9100"
+#     proto: tcp
+#     src: 10.0.0.5
+#     comment: Prometheus scrape
+ufw_extra_rules: []

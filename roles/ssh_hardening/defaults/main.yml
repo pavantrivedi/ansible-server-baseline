@@ -1,0 +1,20 @@
+---
+ssh_hardening_port: "{{ ssh_port | default(22) }}"
+
+# "no" blocks root completely. Connect as a normal user with sudo instead.
+ssh_hardening_permit_root_login: "no"
+ssh_hardening_password_authentication: false
+ssh_hardening_max_auth_tries: 3
+ssh_hardening_login_grace_time: 30
+ssh_hardening_client_alive_interval: 300
+ssh_hardening_client_alive_count_max: 2
+ssh_hardening_allow_agent_forwarding: false
+ssh_hardening_allow_tcp_forwarding: false
+ssh_hardening_x11_forwarding: false
+
+# Empty means no AllowUsers line. Set a list to restrict who may log in.
+ssh_hardening_allow_users: []
+
+# Lock-out guard: refuse to disable passwords unless the account Ansible connects
+# with already has an authorized key. Turn off only for disposable test machines.
+ssh_hardening_require_authorized_keys: true
