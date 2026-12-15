@@ -1,7 +1,7 @@
 ---
 - name: Pick the build for this CPU architecture
   ansible.builtin.set_fact:
-    node_exporter_arch: "{{ 'arm64' if ansible_architecture in ['aarch64', 'arm64'] else 'amd64' }}"
+    node_exporter_arch: "{{ 'arm64' if ansible_facts['architecture'] in ['aarch64', 'arm64'] else 'amd64' }}"
 
 - name: Create the service account
   ansible.builtin.user:

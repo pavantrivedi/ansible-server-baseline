@@ -1,7 +1,19 @@
 ---
-- name: Check the account Ansible connects with has an authorized key
+# With become, facts such as ansible_user_id describe root, not the account Ansible
+# logs in with. Work out the real connecting account (sudo records it in SUDO_USER).
+- name: Work out which account Ansible connects with
+  ansible.builtin.set_fact:
+    ssh_hardening_admin_user: >-
+      {{ ansible_user | default(ansible_facts['env']['SUDO_USER'] | default(ansible_facts['user_id'])) }}
+
+- name: Look up that account
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ ssh_hardening_admin_user }}"
+
+- name: Check that account has an authorized key
   ansible.builtin.stat:
-    path: "{{ ansible_user_dir }}/.ssh/authorized_keys"
+    path: "{{ getent_passwd[ssh_hardening_admin_user][4] }}/.ssh/authorized_keys"
   register: ssh_hardening_authorized_keys
   when:
     - ssh_hardening_require_authorized_keys
@@ -13,8 +25,9 @@
       - ssh_hardening_authorized_keys.stat.exists
       - ssh_hardening_authorized_keys.stat.size > 0
     fail_msg: >-
-      {{ ansible_user_dir }}/.ssh/authorized_keys is missing or empty, so disabling
-      password login could lock you out. Add a public key first.
+      {{ ssh_hardening_admin_user }} has no authorized key (looked in
+      {{ getent_passwd[ssh_hardening_admin_user][4] }}/.ssh/authorized_keys), so
+      disabling password login could lock you out. Add a public key first.
     quiet: true
   when:
     - ssh_hardening_require_authorized_keys
@@ -23,7 +36,7 @@
 - name: Refuse to block the root account Ansible connects as
   ansible.builtin.assert:
     that:
-      - not (ansible_user_id == 'root' and ssh_hardening_permit_root_login == 'no')
+      - not (ssh_hardening_admin_user == 'root' and ssh_hardening_permit_root_login == 'no')
     fail_msg: >-
       Ansible is connecting as root but ssh_hardening_permit_root_login is "no".
       Connect as a user with sudo, or set it to "prohibit-password".
