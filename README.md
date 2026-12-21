@@ -1,6 +1,7 @@
 <img src="docs/assets/header.svg" alt="ansible-server-baseline" width="100%">
 
 [![ci](https://github.com/pavantrivedi/ansible-server-baseline/actions/workflows/ci.yml/badge.svg)](https://github.com/pavantrivedi/ansible-server-baseline/actions/workflows/ci.yml)
+[![release](https://img.shields.io/github/v/release/pavantrivedi/ansible-server-baseline)](https://github.com/pavantrivedi/ansible-server-baseline/releases)
 ![license](https://img.shields.io/badge/license-MIT-blue)
 
 Ansible roles that take a fresh Ubuntu or Debian server to a **secure, monitored baseline**: patched,
@@ -70,6 +71,12 @@ Real inventories are git-ignored, so only `inventories/example` is committed.
 - It does not manage users, SSH keys, or secrets. Bring your own, and use Ansible Vault or an external
   secret store for anything sensitive.
 - CI exercises one machine. A multi-host Molecule scenario would be the next step.
+
+## Contributing
+
+Issues and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) lists the checks to run
+locally, [SECURITY.md](SECURITY.md) explains how to report a vulnerability privately, and
+[CHANGELOG.md](CHANGELOG.md) records what changed in each release.
 
 ## License
 
