@@ -1,5 +1,3 @@
-# ansible-server-baseline
-
 <img src="docs/assets/header.svg" alt="ansible-server-baseline" width="100%">
 
 [![ci](https://github.com/pavantrivedi/ansible-server-baseline/actions/workflows/ci.yml/badge.svg)](https://github.com/pavantrivedi/ansible-server-baseline/actions/workflows/ci.yml)
