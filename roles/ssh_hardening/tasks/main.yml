@@ -82,3 +82,34 @@
     - name: Stop, the new sshd configuration was invalid
       ansible.builtin.fail:
         msg: The sshd drop-in failed validation and was removed. Nothing was restarted.
+
+# Ubuntu 22.10 and later (24.04 included) start sshd through systemd socket
+# activation: ssh.socket, not sshd, owns the listening port. On 24.04 its address
+# is generated from the sshd configuration, but only on a systemd daemon-reload,
+# so restarting ssh.service alone would keep the old port while ufw opens the new
+# one. The handlers reload systemd and restart ssh.socket when it is in use.
+- name: Find out whether sshd is socket-activated
+  ansible.builtin.command: systemctl status ssh.socket --no-pager --lines=0
+  register: ssh_hardening_socket_status
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Remember how sshd is started
+  ansible.builtin.set_fact:
+    ssh_hardening_socket_activated: "{{ ssh_hardening_socket_status.rc == 0 }}"
+
+# Restart now, not at the end of the play, so sshd is already on its new port
+# before the ufw role changes the firewall.
+- name: Apply the sshd changes before the firewall is changed
+  ansible.builtin.meta: flush_handlers
+
+# Proves the move worked: if sshd does not answer on ssh_hardening_port, the play
+# stops here, before the firewall is touched and while the old port still works.
+- name: Check that sshd answers on the configured port
+  ansible.builtin.wait_for:
+    host: 127.0.0.1
+    port: "{{ ssh_hardening_port | int }}"
+    search_regex: OpenSSH
+    timeout: 30
+  when: not ansible_check_mode

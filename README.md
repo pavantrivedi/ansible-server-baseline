@@ -10,8 +10,11 @@
 Ansible roles that take a fresh Ubuntu or Debian server to a **secure, monitored baseline**: patched,
 time-synchronised, key-only SSH, a default-deny firewall, brute-force protection and a metrics endpoint.
 
-The design goal is that it is **safe to run on a machine you only have SSH access to**. It refuses to lock
-you out, validates SSH changes before they apply, and is idempotent, so running it twice changes nothing.
+It is written to be run against a machine you can only reach over SSH. It checks that the account Ansible
+uses has an authorized key before it turns passwords off, validates the sshd configuration before restarting
+sshd, confirms sshd answers on the configured port before it touches the firewall, and opens that port before
+it enables the firewall. [Safety built in](#safety-built-in) says what each check covers and what it does not.
+It is idempotent: CI runs it twice and fails if the second run changes anything.
 
 ## What it does
 
@@ -34,10 +37,19 @@ flowchart LR
 
 ## Safety built in
 
-- **Lock-out guards.** Before disabling password login, `ssh_hardening` checks that the account Ansible
-  connects with has an authorized key. It also refuses to block root while Ansible is connecting as root.
+- **Lock-out guard.** Before password login is turned off, `ssh_hardening` checks that the account Ansible
+  connects with has a non-empty `~/.ssh/authorized_keys`. It checks that the file exists and is not empty,
+  not that it holds the key you will log in with. It also refuses to set `PermitRootLogin no` while Ansible
+  is connecting as root.
 - **Validate, then apply.** The sshd drop-in is checked with `sshd -t`. If validation fails, the drop-in is
-  removed again, so a typo cannot leave sshd unable to start.
+  removed again and nothing is restarted, so a typo cannot leave sshd unable to start.
+- **The port really moves.** Ubuntu 22.10 and later (24.04 included) start sshd through `ssh.socket`, so the
+  socket, not sshd, owns the port, and restarting `ssh.service` after changing `Port` keeps the old one.
+  When socket activation is in use, the role runs `systemctl daemon-reload` and restarts `ssh.socket`, so
+  Ubuntu's socket generator rebuilds the listener from the sshd configuration.
+- **Port check before the firewall.** The sshd restart happens inside the `ssh_hardening` role, and the role
+  then waits for an OpenSSH banner on `ssh_port`. If sshd does not answer there, the play stops before `ufw`
+  is touched, while the old port still works.
 - **Firewall order.** SSH is allowed before the firewall is enabled, so the running session survives.
 - **No bans on yourself.** `fail2ban_ignore_ips` is where your own egress addresses go.
 - **Verified downloads.** `node_exporter` is checked against a SHA-256 checksum before it is unpacked.
@@ -63,22 +75,27 @@ Real inventories are git-ignored, so only `inventories/example` is committed.
 | Job | Check |
 | --- | --- |
 | `lint` | `yamllint`, `ansible-lint` on the strict **production** profile, and a syntax check |
-| `converge` | Runs the whole playbook on a real Ubuntu 24.04 machine |
+| `converge` | Runs the whole playbook on a real Ubuntu 24.04 machine with `ssh.socket` activation on, as stock Ubuntu ships, and the lock-out guard on (the runner account gets a key first) |
+| `converge` | Moves SSH to port 2222, then logs in with the key on 2222, checks with `ss` that sshd holds 2222 and nothing listens on 22, and that the server offers only public-key login |
 | `converge` | **Runs it a second time and fails unless nothing changed** (idempotence) |
-| `converge` | Confirms the result: sshd rejects passwords and root, `ufw` is active and denying, the fail2ban jail is up, node_exporter answers |
+| `converge` | Confirms the rest: `sshd -T` shows no passwords, no root and 3 auth tries, `ufw` is active, denying and rate-limiting 2222, the fail2ban jail is up, node_exporter answers |
 
 ## Honest limits
 
 - Tested on Ubuntu 24.04 in CI. Ubuntu 22.04 and Debian 12 are declared in the role metadata but not run in CI.
+- CI connects to the runner locally, not over SSH, so it proves the end state (key login on the new port), not
+  that an SSH session survives the change. Open sessions are kept by systemd (`KillMode=process`).
+- The role opens the new SSH port in `ufw` only. Cloud security groups and provider firewalls are yours to open.
+- If you set `ssh_hardening_allow_users`, include the account Ansible connects with; the role does not check it.
+- On a socket-activated release without Ubuntu's socket generator (22.10 to 23.10), a port change is not applied;
+  the port check then stops the play before the firewall changes.
 - This is a baseline, not a compliance benchmark. It does not claim CIS or STIG conformance.
 - It does not manage users, SSH keys, or secrets. Bring your own, and use Ansible Vault or an external
   secret store for anything sensitive.
 - CI exercises one machine. A multi-host Molecule scenario would be the next step.
 
-## Contributing
+## Changelog
 
-Issues and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) lists the checks to run
-locally, [SECURITY.md](SECURITY.md) explains how to report a vulnerability privately, and
 [CHANGELOG.md](CHANGELOG.md) records what changed in each release.
 
 ## License

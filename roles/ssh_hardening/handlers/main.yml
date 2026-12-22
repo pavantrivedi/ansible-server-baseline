@@ -1,6 +1,20 @@
 ---
-# Open sessions are not affected by a restart, only new connections use the new settings.
-- name: Restart sshd
+# Both handlers listen to "Restart sshd" and run in this order. Open sessions are
+# not affected by either (KillMode=process); only new connections see the change.
+
+# Socket activation (Ubuntu 22.10 and later): systemd regenerates the socket's
+# ListenStream from the sshd configuration on daemon-reload, then rebinds it.
+- name: Move ssh.socket to the configured port
+  ansible.builtin.systemd_service:
+    name: ssh.socket
+    state: restarted
+    daemon_reload: true
+  when: ssh_hardening_socket_activated | bool
+  listen: Restart sshd
+
+# Also drops any sshd process still holding a socket on the old port.
+- name: Restart the sshd service
   ansible.builtin.service:
     name: ssh
     state: restarted
+  listen: Restart sshd

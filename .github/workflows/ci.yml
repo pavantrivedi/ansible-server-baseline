@@ -18,9 +18,9 @@ jobs:
     name: Lint and syntax-check
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
 
@@ -43,10 +43,12 @@ jobs:
     name: Converge on a real Ubuntu machine, then prove idempotence
     needs: lint
     runs-on: ubuntu-24.04
+    env:
+      SSH_PORT: "2222" # must match ssh_port in inventories/ci/hosts.yml
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
 
@@ -54,6 +56,26 @@ jobs:
         run: |
           pip install ansible-core
           ansible-galaxy collection install -r requirements.yml -p .collections
+
+      # Stock Ubuntu 24.04 starts sshd through ssh.socket. Make the runner match,
+      # whatever its image does, so CI exercises the port move that used to lock
+      # people out.
+      - name: Start from stock Ubuntu 24.04 SSH (socket activation)
+        run: |
+          echo "Runner image: ssh.socket $(systemctl is-enabled ssh.socket || true), ssh.service $(systemctl is-enabled ssh.service || true)"
+          sudo systemctl disable --now ssh.service
+          sudo systemctl enable --now ssh.socket
+          systemctl is-active ssh.socket
+          sudo ss -Htlnp 'sport = :22' | grep '"systemd"'
+
+      # The lock-out guard stays on, so the account Ansible runs as needs a key,
+      # exactly as it would on a real server.
+      - name: Give the runner account an SSH key
+        run: |
+          install -d -m 700 ~/.ssh
+          ssh-keygen -q -t ed25519 -N '' -f ~/.ssh/id_ed25519
+          install -m 600 ~/.ssh/id_ed25519.pub ~/.ssh/authorized_keys
+          chmod go-w ~
 
       - name: First run (converge)
         run: ansible-playbook -i inventories/ci/hosts.yml site.yml
@@ -63,10 +85,28 @@ jobs:
           ansible-playbook -i inventories/ci/hosts.yml site.yml | tee second-run.log
           grep -E 'ok=[0-9]+ +changed=0 ' second-run.log
 
-      - name: Verify the machine is actually configured
+      - name: Verify sshd moved to the configured port
+        run: |
+          ssh_opts=(-p "$SSH_PORT" -o BatchMode=yes -o IdentitiesOnly=yes -i ~/.ssh/id_ed25519
+                    -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/dev/null)
+          # A key login works on the new port...
+          ssh "${ssh_opts[@]}" "$USER@127.0.0.1" true
+          # ...sshd holds that port, and nothing listens on 22 any more.
+          sudo ss -Htlnp "sport = :$SSH_PORT" | tee listeners.txt
+          grep -q '"sshd"' listeners.txt
+          if sudo ss -Htln 'sport = :22' | grep -q .; then
+            echo "Something still listens on port 22" >&2
+            exit 1
+          fi
+          # Passwords are not offered at all, only public keys.
+          ssh "${ssh_opts[@]}" -o PubkeyAuthentication=no "$USER@127.0.0.1" true 2>&1 \
+            | grep -F 'Permission denied (publickey)'
+
+      - name: Verify the rest of the machine is configured
         run: |
           sudo sshd -T | grep -E '^(passwordauthentication no|permitrootlogin no|maxauthtries 3)$'
           sudo ufw status verbose | grep -E 'Status: active|deny \(incoming\)'
+          sudo ufw status | grep -E "^$SSH_PORT/tcp +LIMIT"
           sudo fail2ban-client status sshd
           for _ in $(seq 1 10); do
             curl -fsS http://127.0.0.1:9100/metrics | grep -q '^node_exporter_build_info' && exit 0
