@@ -9,6 +9,7 @@ All notable changes to this project are recorded here. The format follows
 ### Fixed
 
 - `ssh_hardening`: changing `ssh_port` on Ubuntu 22.10 and later (socket-activated sshd) left sshd on the old port while `ufw` opened the new one, a lock-out. The role now reloads systemd and restarts `ssh.socket` when it is in use, restarts sshd before the firewall role runs, and stops the play if sshd does not answer on the configured port.
+- `ssh_hardening`: the lock-out guard reads the account lookup from `ansible_facts`, so it keeps working when ansible-core 2.24 stops injecting facts as top-level variables.
 
 ### Changed
 

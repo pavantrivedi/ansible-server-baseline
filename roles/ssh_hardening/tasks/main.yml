@@ -13,7 +13,7 @@
 
 - name: Check that account has an authorized key
   ansible.builtin.stat:
-    path: "{{ getent_passwd[ssh_hardening_admin_user][4] }}/.ssh/authorized_keys"
+    path: "{{ ansible_facts['getent_passwd'][ssh_hardening_admin_user][4] }}/.ssh/authorized_keys"
   register: ssh_hardening_authorized_keys
   when:
     - ssh_hardening_require_authorized_keys
@@ -26,7 +26,7 @@
       - ssh_hardening_authorized_keys.stat.size > 0
     fail_msg: >-
       {{ ssh_hardening_admin_user }} has no authorized key (looked in
-      {{ getent_passwd[ssh_hardening_admin_user][4] }}/.ssh/authorized_keys), so
+      {{ ansible_facts['getent_passwd'][ssh_hardening_admin_user][4] }}/.ssh/authorized_keys), so
       disabling password login could lock you out. Add a public key first.
     quiet: true
   when:
