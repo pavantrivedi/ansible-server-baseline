@@ -94,7 +94,7 @@ jobs:
           # ...sshd holds that port, and nothing listens on 22 any more.
           sudo ss -Htlnp "sport = :$SSH_PORT" | tee listeners.txt
           grep -q '"sshd"' listeners.txt
-          if sudo ss -Htln 'sport = :22' | grep -q .; then
+          if [ -n "$(sudo ss -Htln 'sport = :22')" ]; then
             echo "Something still listens on port 22" >&2
             exit 1
           fi
@@ -109,7 +109,7 @@ jobs:
           sudo ufw status | grep -E "^$SSH_PORT/tcp +LIMIT"
           sudo fail2ban-client status sshd
           for _ in $(seq 1 10); do
-            curl -fsS http://127.0.0.1:9100/metrics | grep -q '^node_exporter_build_info' && exit 0
+            grep -q '^node_exporter_build_info' <<<"$(curl -fsS http://127.0.0.1:9100/metrics)" && exit 0
             sleep 2
           done
           echo "node_exporter did not answer" >&2
