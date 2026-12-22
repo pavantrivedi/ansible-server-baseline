@@ -70,6 +70,17 @@ Connect as a normal user with sudo. Settings live in each role's `defaults/main.
 override are `ssh_port`, `ufw_extra_rules`, `fail2ban_ignore_ips` and `node_exporter_listen_address`.
 Real inventories are git-ignored, so only `inventories/example` is committed.
 
+## Proof of idempotence
+
+<a href="https://github.com/pavantrivedi/ansible-server-baseline/actions/runs/50752152804/job/156611649484">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/ansible-idempotence-dark.png">
+  <img src="docs/assets/ansible-idempotence-light.png" alt="CI log excerpt: the first run converges a fresh Ubuntu machine with 19 changes; the second run reports changed=0." width="100%">
+</picture>
+</a>
+
+The first run changes the machine; the second must change nothing, or CI fails. Click the image for the full log.
+
 ## What CI proves
 
 | Job | Check |
